@@ -3,7 +3,7 @@ async (page) => {
   page.on("pageerror",e=>errors.push(e.message));await page.setViewportSize({width:1440,height:1000});
   const prepare=async()=>{await page.locator("#seed").fill("4");await page.locator("#prepare").click();};
   await page.locator("#seed").fill("0");await page.locator("#prepare").click();
-  assert((await page.locator("#status").innerText()).includes("seed"),"Invalid seed rejected");
+  assert((await page.locator("#status").innerText()).includes("1부터 9,999 사이의 정수"),"Invalid seed rejected");
   assert((await page.locator("#time").innerText())==="0.0","Invalid preparation preserves current road");
   await prepare();for(let i=0;i<18;i++)await page.locator("#advance").click();
   assert((await page.locator("#outcome").innerText()).includes("미달"),"No intervention fails the actual targets");

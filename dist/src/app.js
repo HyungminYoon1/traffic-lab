@@ -125,7 +125,10 @@ for(const key of ["count","speed","timeGap"]) $("#"+key).addEventListener("input
 $("#free").addEventListener("click",()=>enterFree({count:18,speed:100,timeGap:1.4}));
 $("#dense").addEventListener("click",()=>enterFree({count:52,speed:100,timeGap:1.2}));
 for(const mission of MISSIONS){const option=document.createElement("option");option.value=mission.id;option.textContent=mission.name;$("#mission").append(option);}
-$("#prepare").addEventListener("click",()=>guard(()=>prepare()));
+$("#mission-setup").addEventListener("submit",event=>{
+  event.preventDefault();
+  guard(()=>prepare());
+});
 $("#challengeMode").addEventListener("click",()=>guard(()=>prepare()));$("#freeMode").addEventListener("click",()=>enterFree());
 $("#applyPolicy").addEventListener("click",()=>guard(()=>applyPolicy()));$("#duration").addEventListener("change",()=>renderChallenge());
 $("#advance").addEventListener("click",()=>{running=false;accumulator=0;for(let i=0;i<200;i++)advanceOne();sync();render();});

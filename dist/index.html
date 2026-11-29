@@ -12,12 +12,12 @@
   <header class="top"><a class="brand" href="./">TRAFFIC <b>LAB</b></a><nav aria-label="사이트 링크"><a href="https://hyungminyoon1.github.io/web-lab/">WEB LAB ↗</a><a href="https://github.com/HyungminYoon1/traffic-lab" target="_blank" rel="noopener noreferrer">소스 ↗</a></nav></header>
   <main>
     <div class="intro"><h1>정체 연구소</h1><span class="tag">1 km · 단일 차로 · 0.05초 계산</span></div>
-    <section class="mission-setup" aria-label="모드와 도전 준비">
-      <div class="mode-switch"><button id="challengeMode" aria-pressed="true">도전</button><button id="freeMode" aria-pressed="false">자유 실험</button></div>
+    <form id="mission-setup" class="mission-setup" aria-label="모드와 도전 준비" novalidate>
+      <div class="mode-switch"><button type="button" id="challengeMode" aria-pressed="true">도전</button><button type="button" id="freeMode" aria-pressed="false">자유 실험</button></div>
       <div><label for="mission">도전 선택</label><select id="mission"></select></div>
-      <div><label for="seed">사건 시드 · 1–9999</label><input id="seed" type="number" min="1" max="9999" step="1" value="4"></div>
-      <button id="prepare">새 도전 준비</button>
-    </section>
+      <div><label for="seed">사건 시드 · 1–9999</label><input id="seed" type="number" inputmode="numeric" enterkeyhint="go" min="1" max="9999" step="1" value="4"></div>
+      <button id="prepare" type="submit">새 도전 준비</button>
+    </form>
     <section class="metrics" aria-label="현재 도로 상태"><div><span>평균 속도</span><strong id="meanSpeed">0</strong><small>km/h</small></div><div><span>느린 차량</span><strong id="slowCars">0</strong><small>대 · 7.2 km/h 미만</small></div><div><span>평균 흐름</span><strong id="flow">0</strong><small>대/시간 · 모델 계산</small></div><div><span>진행 시간</span><strong id="time">0</strong><small>초</small></div></section>
     <div class="desk">
       <section class="road-panel" aria-labelledby="roadTitle">

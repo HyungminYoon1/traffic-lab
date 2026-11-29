@@ -20,7 +20,8 @@ export const MISSIONS=Object.freeze([
 export function createChallenge(id="wave",seed=4) {
   const mission=MISSIONS.find(m=>m.id===id);
   if(!mission) throw new RangeError("Unknown mission");
-  number(seed,1,9999,"seed");if(!Number.isInteger(seed)) throw new RangeError("Integer seed required");
+  if(!Number.isInteger(seed)||seed<1||seed>9999)
+    throw new RangeError("사건 시드는 1부터 9,999 사이의 정수로 입력하세요.");
   const random=rng(seed),events=mission.events.map(e=>({...e,index:Math.floor(random()*mission.p.count)}));
   return {mission,seed,events,tick:0,eventIndex:0,world:createWorld(mission.p,seed),baseline:createWorld(mission.p,seed),
     initial:metrics(createWorld(mission.p,seed)),spent:0,active:null,log:[],samples:[],checkpoint:null,done:false,result:null};

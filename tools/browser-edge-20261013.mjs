@@ -16,9 +16,15 @@ async function finishTrace(page){for(let i=0;i<150&&!await page.locator("#step")
 async function choose(page,label){await page.locator("#operation-choices button").filter({has:page.getByText(label,{exact:true})}).click();await finishTrace(page);}
 async function mainFlow(page,width){
 
-  await page.locator("#seed").fill("");await click(page,"#prepare",width);
-  check((await page.locator("#status").innerText()).includes("seed"),width+": empty seed rejected");
-  await page.locator("#seed").fill("4");await click(page,"#prepare",width);
+  const seedInput=page.locator("#seed");
+  for(const value of ["","0","1.5","10000"]){
+    await seedInput.fill(value);
+    if(value==="") await click(page,"#prepare",width); else await seedInput.press("Enter");
+    check((await page.locator("#status").innerText()).includes("1부터 9,999 사이의 정수"),width+": range explained for "+value);
+    check(await page.locator("#time").innerText()==="0.0",width+": invalid seed preserves the road");
+  }
+  await seedInput.fill("4");await seedInput.press("Enter");
+  check(await page.locator("#status").innerText()==="도전 준비됨",width+": Enter starts the corrected challenge");
   await page.locator("#policySpeed").selectOption("60");await page.locator("#policyGap").selectOption("2.2");
   await page.locator("#applyPolicy").focus();await page.keyboard.press("Enter");await page.keyboard.press("Enter");
   check(await page.locator("#applyPolicy").isDisabled(),width+": repeated active intervention blocked");
