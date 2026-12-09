@@ -1,10 +1,8 @@
 # TRAFFIC LAB — 정체 연구소
 
-> 배포 단계 안내(2026-10-09): 로컬 검토 후 사용자의 공개 배포 승인을 받았습니다. 아래 LOCAL ONLY/NOT_RUN은 배포 전 검토 기록입니다. 승인 후 실제 공개 결과는 [통합 배포 검증](https://github.com/HyungminYoon1/web-lab/blob/main/docs/verification.md)의 최신 배포 절에서 따로 확인합니다.
-
 [실행](https://hyungminyoon1.github.io/traffic-lab/) · [WEB LAB](https://hyungminyoon1.github.io/web-lab/)
 
-1 km 단일 차로에서 속도·차간 시간 개입을 같은 시드의 무개입 결과와 비교합니다. 기존 3개 도전과 자유 실험을 유지합니다.
+1 km 단일 차로에서 제한 속도와 차간 시간을 바꿔 정체가 어떻게 달라지는지 살펴봅니다. 세 가지 도전과 자유 실험에서 동일한 시드의 기본 주행과 개입 결과를 비교할 수 있습니다.
 
 ## 직접 해보기
 
@@ -50,8 +48,6 @@ npm run check
 ```
 
 main에 푸시하면 검증 후 dist만 GitHub Pages에 배포합니다. 순수 계산·정책 재생과 UI·기기 저장을 분리합니다. 서버 업로드·계정·방문자 추적·공개 순위 기능은 없습니다.
-
-이번 도전 업그레이드는 **LOCAL ONLY**입니다. 커밋·푸시·배포·원격 쓰기는 수행하지 않았으며 위 공개 실행 링크에 새 기능이 반영되었다는 뜻이 아닙니다. 모델 검증과 실제 브라우저 검증은 [검증 기록](docs/verification.md)에서 구분합니다.
 
 [구조](architecture.md) · [결정 기록](docs/decisions.md) · [검증 기록](docs/verification.md)
 
