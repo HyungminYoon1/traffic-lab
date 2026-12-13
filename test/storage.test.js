@@ -82,3 +82,16 @@ test("blocked storage or quota failures do not fabricate durable completion",()=
   assert.equal(reportProgress(blocked,1,3),false);assert.equal(clearProgress(blocked),false);assert.throws(()=>savePolicy(blocked,p(),true));
   const s=device();s.setItem=()=>{throw Error("quota");};assert.throws(()=>savePolicy(s,p(),true));assert.deepEqual(readPolicies(s),[]);
 });
+
+test("a stale list cannot delete a shifted entry, even with an identical seed",()=>{
+  const store=device();
+  savePolicy(store,p(11));savePolicy(store,p(22));
+  const other=p(22);other.actions[0].speed=80;savePolicy(store,other);
+  const seen=readPolicies(store);
+  deletePolicy(store,0);
+  const before=store.getItem(STORE_KEY);
+  assert.throws(()=>deletePolicy(store,1,seen));
+  assert.equal(store.getItem(STORE_KEY),before);
+  deletePolicy(store,0,readPolicies(store));
+  assert.deepEqual(readPolicies(store).map(entry=>entry.policy),[other]);
+});

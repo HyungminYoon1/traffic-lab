@@ -37,8 +37,15 @@ export function savePolicy(storage,value,independent=false) {
   else {if(entries.length>=MAX_SAVED)throw new RangeError("최대 10개입니다. 저장 정책을 삭제하세요");entries.push({policy,independent});}
   return write(storage,entries);
 }
-export function deletePolicy(storage,index) {
+export function withPolicyLock(action) {
+  const locks=globalThis.navigator?.locks;
+  return locks ? locks.request(STORE_KEY,action) : action();
+}
+export function deletePolicy(storage,index,displayed) {
   const entries=readPolicies(storage);
+  if(displayed && JSON.stringify(displayed)!==JSON.stringify(entries)){
+    throw new RangeError("저장 목록이 바뀌었습니다. 삭제할 정책을 다시 확인하세요.");
+  }
   if(!Number.isInteger(index)||index<0||index>=entries.length)throw new RangeError("저장 정책을 선택하세요");
   entries.splice(index,1);return write(storage,entries);
 }

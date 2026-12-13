@@ -2,22 +2,34 @@ import {createWorld,parameters,step,metrics,brakeCar,LENGTH} from "./model.js";
 import {MISSIONS,createChallenge,intervene,advanceChallenge,windowMetrics,evaluateTargets} from "./challenge.js";
 import {expose,tool,number,canvasPointer,clamp} from "./ui.js";
 import {policyFromRun,parsePolicy,createReplay,advanceReplay,MAX_POLICY_BYTES} from "./policy.js";
-import {readPolicies,savePolicy,deletePolicy,clearPolicies} from "./storage.js";
+import {readPolicies,savePolicy,deletePolicy,clearPolicies,withPolicyLock} from "./storage.js";
 const $=s=>document.querySelector(s),road=$("#road"),ctx=road.getContext("2d"),chart=$("#chart"),graph=chart.getContext("2d");
 let run=createChallenge(),world=run.world,selected=0,running=false,pace=4,last=0,accumulator=0;
 let replay=null,saved=[],importGeneration=0;
 function deviceStorage(){try{return window.localStorage;}catch{throw new RangeError("기기 저장소를 사용할 수 없습니다");}}
 function refreshPolicies(){
-  const list=$("#savedPolicies"),previous=list.value;list.replaceChildren();saved=[];
+  const list=$("#savedPolicies"),previous=saved[list.selectedIndex];list.replaceChildren();saved=[];
   try{saved=readPolicies(deviceStorage());}catch{announce("저장 데이터를 읽을 수 없습니다. 전체 삭제 후 다시 저장하세요.");}
   saved.forEach((e,i)=>{const option=document.createElement("option");option.value=i;option.textContent=`${i+1}. ${e.policy.mission} · 시드 ${e.policy.seed} · 개입 ${e.policy.actions.length}개`;list.append(option);});
   if(!saved.length){const option=document.createElement("option");option.textContent="저장 정책 없음";option.value="";list.append(option);}
-  else if([...list.options].some(o=>o.value===previous))list.value=previous;
+  else if(previous){
+    const match=saved.findIndex(e=>JSON.stringify(e.policy)===JSON.stringify(previous.policy));
+    if(match>=0)list.selectedIndex=match;
+  }
   $("#savedCount").textContent=`${saved.length} / 10개`;
   for(const id of ["replayPolicy","exportSaved","deletePolicy"])$("#"+id).disabled=!saved.length;
 }
 function selectedPolicy(){const e=saved[Number($("#savedPolicies").value)];if(!e)throw new RangeError("저장 정책을 선택하세요");return e.policy;}
-function saveCurrent(){const result=savePolicy(deviceStorage(),policyFromRun(run),!!run?.done&&run.result.success&&!replay);refreshPolicies();announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");}
+function updatePolicies(action) {
+  return withPolicyLock(()=>guard(action));
+}
+function saveCurrent(){
+  const policy=policyFromRun(run),independent=!!run?.done&&run.result.success&&!replay;
+  updatePolicies(()=>{
+    const result=savePolicy(deviceStorage(),policy,independent);
+    refreshPolicies();announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");
+  });
+}
 function startReplay(){
   const next=createReplay(selectedPolicy());replay=next;run=next.run;world=run.world;selected=0;running=false;accumulator=0;
   $("#mission").value=run.mission.id;$("#seed").value=run.seed;sync();render();announce("정책 재생 준비 · 재생 또는 10초 진행");
@@ -113,7 +125,10 @@ function renderChallenge(){
 }
 function advanceOne(){
   if(run){const wasDone=run.done;if(replay)advanceReplay(replay);else advanceChallenge(run);world=run.world;if(run.done&&!wasDone){running=false;accumulator=0;sync();announce(run.result.success?"목표 달성":"종료 · 목표 미달");
-    if(run.result.success&&!replay){try{const result=savePolicy(deviceStorage(),policyFromRun(run),true);refreshPolicies();announce(`직접 완료 ${result.completed} / 3 · 정책 저장됨${result.summaryWritten?"":" · 완료 요약 갱신 불가"}`);}catch{announce("목표 달성 · 완료 저장 불가. 저장 공간을 확인하세요.");}}
+    if(run.result.success&&!replay){
+      const policy=policyFromRun(run);
+      updatePolicies(()=>{try{const result=savePolicy(deviceStorage(),policy,true);refreshPolicies();announce(`직접 완료 ${result.completed} / 3 · 정책 저장됨${result.summaryWritten?"":" · 완료 요약 갱신 불가"}`);}catch{announce("목표 달성 · 완료 저장 불가. 저장 공간을 확인하세요.");}});
+    }
   }}
   else step(world);
 }
@@ -129,7 +144,8 @@ $("#mission-setup").addEventListener("submit",event=>{
   event.preventDefault();
   guard(()=>prepare());
 });
-$("#challengeMode").addEventListener("click",()=>guard(()=>prepare()));$("#freeMode").addEventListener("click",()=>enterFree());
+$("#challengeMode").addEventListener("click",()=>{if(!run)guard(()=>prepare());});
+$("#freeMode").addEventListener("click",()=>{if(run)enterFree();});
 $("#applyPolicy").addEventListener("click",()=>guard(()=>applyPolicy()));$("#duration").addEventListener("change",()=>renderChallenge());
 $("#advance").addEventListener("click",()=>{running=false;accumulator=0;for(let i=0;i<200;i++)advanceOne();sync();render();});
 $("#pace").addEventListener("change",e=>pace=Number(e.target.value));
@@ -139,12 +155,23 @@ $("#saveCurrent").addEventListener("click",()=>guard(saveCurrent));
 $("#replayPolicy").addEventListener("click",()=>guard(startReplay));
 $("#exportCurrent").addEventListener("click",()=>guard(()=>exportPolicy(policyFromRun(run))));
 $("#exportSaved").addEventListener("click",()=>guard(()=>exportPolicy(selectedPolicy())));
-$("#deletePolicy").addEventListener("click",()=>guard(()=>{const result=deletePolicy(deviceStorage(),Number($("#savedPolicies").value));refreshPolicies();announce(result.summaryWritten?"정책 삭제됨":"정책 삭제됨 · 완료 요약 갱신 불가");}));
-$("#clearPolicies").addEventListener("click",()=>guard(()=>{importGeneration++;const ok=clearPolicies(deviceStorage());refreshPolicies();announce(ok?"저장 정책·완료 기록 삭제됨":"저장 정책 삭제됨 · 완료 요약 삭제 불가");}));
+$("#deletePolicy").addEventListener("click",()=>{
+  const index=$("#savedPolicies").selectedIndex,displayed=saved;
+  updatePolicies(()=>{
+    let result;
+    try{result=deletePolicy(deviceStorage(),index,displayed);}
+    finally{refreshPolicies();}
+    announce(result.summaryWritten?"정책 삭제됨":"정책 삭제됨 · 완료 요약 갱신 불가");
+  });
+});
+$("#clearPolicies").addEventListener("click",()=>{
+  importGeneration++;
+  updatePolicies(()=>{const ok=clearPolicies(deviceStorage());refreshPolicies();announce(ok?"저장 정책·완료 기록 삭제됨":"저장 정책 삭제됨 · 완료 요약 삭제 불가");});
+});
 $("#importPolicy").addEventListener("change",async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   const generation=importGeneration;
-  try{if(file.size>MAX_POLICY_BYTES)throw new RangeError("정책 파일은 4 KB 이하입니다");const text=await file.text();if(generation!==importGeneration)return;const policy=parsePolicy(text),result=savePolicy(deviceStorage(),policy);refreshPolicies();$("#savedPolicies").value=saved.findIndex(entry=>JSON.stringify(entry.policy)===JSON.stringify(policy));announce(result.summaryWritten?"정책 가져옴":"정책 가져옴 · 완료 요약 갱신 불가");}catch{if(generation===importGeneration)announce("가져오기 실패 · 형식·크기·예산·저장 공간을 확인하세요");}
+  try{if(file.size>MAX_POLICY_BYTES)throw new RangeError("정책 파일은 4 KB 이하입니다");const text=await file.text();if(generation!==importGeneration)return;const policy=parsePolicy(text);await withPolicyLock(()=>{if(generation!==importGeneration)return;const result=savePolicy(deviceStorage(),policy);refreshPolicies();$("#savedPolicies").value=saved.findIndex(entry=>JSON.stringify(entry.policy)===JSON.stringify(policy));announce(result.summaryWritten?"정책 가져옴":"정책 가져옴 · 완료 요약 갱신 불가");});}catch{if(generation===importGeneration)announce("가져오기 실패 · 형식·크기·예산·저장 공간을 확인하세요");}
 });
 window.addEventListener("pagehide",()=>{importGeneration++;});
 $("#brake").addEventListener("click",()=>brake());
