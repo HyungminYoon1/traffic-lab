@@ -2,14 +2,44 @@ import {createWorld,parameters,step,metrics,brakeCar,LENGTH} from "./model.js";
 import {MISSIONS,createChallenge,intervene,advanceChallenge,windowMetrics,evaluateTargets} from "./challenge.js";
 import {expose,tool,number,canvasPointer,clamp} from "./ui.js";
 import {policyFromRun,parsePolicy,createReplay,advanceReplay,MAX_POLICY_BYTES} from "./policy.js";
-import {readPolicies,savePolicy,deletePolicy,clearPolicies,withPolicyLock} from "./storage.js";
+import {STORE_KEY,readPolicies,savePolicy,deletePolicy,clearPolicies,withPolicyLock} from "./storage.js";
 const $=s=>document.querySelector(s),road=$("#road"),ctx=road.getContext("2d"),chart=$("#chart"),graph=chart.getContext("2d");
 let run=createChallenge(),world=run.world,selected=0,running=false,pace=4,last=0,accumulator=0;
 let replay=null,saved=[],importGeneration=0;
+
+function confirmRemoval(message, remove) {
+  if (!window.HTMLDialogElement?.prototype.showModal) {
+    if (window.confirm(message)) remove();
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-labelledby", "removal-question");
+  const question = document.createElement("p");
+  question.id = "removal-question";
+  question.textContent = message;
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "취소";
+  cancel.autofocus = true;
+  cancel.onclick = () => dialog.close();
+  const accept = document.createElement("button");
+  accept.type = "button";
+  accept.textContent = "전체 삭제";
+  accept.onclick = () => { dialog.close(); remove(); };
+  dialog.append(question, cancel, accept);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
 function deviceStorage(){try{return window.localStorage;}catch{throw new RangeError("기기 저장소를 사용할 수 없습니다");}}
 function refreshPolicies(){
   const list=$("#savedPolicies"),previous=saved[list.selectedIndex];list.replaceChildren();saved=[];
-  try{saved=readPolicies(deviceStorage());}catch{announce("저장 데이터를 읽을 수 없습니다. 전체 삭제 후 다시 저장하세요.");}
+  try{saved=readPolicies(deviceStorage());$("#clearPolicies").disabled=!saved.length;}catch(error){
+    const blocked=error?.name==="SecurityError"||error?.message==="기기 저장소를 사용할 수 없습니다";
+    $("#clearPolicies").disabled=blocked;
+    announce(blocked?"기기 저장이 차단됐습니다. 권한을 확인하거나 현재 개입을 내보내세요.":"저장 데이터를 읽을 수 없습니다. 저장 형식을 확인하세요.");
+  }
   saved.forEach((e,i)=>{const option=document.createElement("option");option.value=i;option.textContent=`${i+1}. ${e.policy.mission} · 시드 ${e.policy.seed} · 개입 ${e.policy.actions.length}개`;list.append(option);});
   if(!saved.length){const option=document.createElement("option");option.textContent="저장 정책 없음";option.value="";list.append(option);}
   else if(previous){
@@ -176,20 +206,50 @@ $("#deletePolicy").addEventListener("click",()=>{
     announce(result.summaryWritten?"정책 삭제됨":"정책 삭제됨 · 완료 요약 갱신 불가");
   });
 });
-$("#clearPolicies").addEventListener("click",()=>{
-  importGeneration++;
-  updatePolicies(()=>{const ok=clearPolicies(deviceStorage());refreshPolicies();announce(ok?"저장 정책·완료 기록 삭제됨":"저장 정책 삭제됨 · 완료 요약 삭제 불가");});
-});
+function refreshOnChange() {
+  try {
+    if (JSON.stringify(readPolicies(deviceStorage())) !== JSON.stringify(saved)) refreshPolicies();
+  } catch { refreshPolicies(); }
+}
+window.addEventListener("storage", e => { if (e.key === STORE_KEY || e.key === null) refreshOnChange(); });
+window.addEventListener("focus", refreshOnChange);
+window.addEventListener("pageshow", refreshOnChange);
+$("#clearPolicies").addEventListener("click", () => guard(() => {
+  const storage = deviceStorage();
+  const snapshot = storage.getItem(STORE_KEY);
+  const changed = () => {
+    refreshPolicies();
+    announce("저장 목록이 바뀌었습니다. 다시 확인한 뒤 삭제하세요.");
+  };
+  let current;
+  try { current = readPolicies(storage); } catch { current = null; }
+  if (current && JSON.stringify(current) !== JSON.stringify(saved)) return changed();
+  const description = current ? "저장 정책 " + current.length + "개와 완료 기록" : "읽을 수 없는 저장 정책과 완료 기록";
+  const message = current?.length === 0 ? "진행 중인 가져오기를 취소하고 완료 기록을 지울까요?" : description + "을 모두 지울까요?";
+  confirmRemoval(message, () => {
+    importGeneration++;
+    updatePolicies(() => {
+      if (storage.getItem(STORE_KEY) !== snapshot) return changed();
+      const ok = clearPolicies(storage);
+      refreshPolicies();
+      announce(ok ? "저장 정책·완료 기록 삭제됨" : "저장 정책 삭제됨 · 완료 요약 삭제 불가");
+    });
+  });
+}));
 $("#importPolicy").addEventListener("change",async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   const generation=importGeneration;
+  $("#clearPolicies").disabled=false;
   try{if(file.size>MAX_POLICY_BYTES)throw new RangeError("정책 파일은 4 KB 이하입니다");const text=await file.text();if(generation!==importGeneration)return;const policy=parsePolicy(text);await withPolicyLock(()=>{if(generation!==importGeneration)return;const result=savePolicy(deviceStorage(),policy);refreshPolicies();$("#savedPolicies").value=saved.findIndex(entry=>JSON.stringify(entry.policy)===JSON.stringify(policy));announce(result.summaryWritten?"정책 가져옴":"정책 가져옴 · 완료 요약 갱신 불가");});}catch{if(generation===importGeneration)announce("가져오기 실패 · 형식·크기·예산·저장 공간을 확인하세요");}
+  finally{if(!saved.length&&generation===importGeneration)$("#clearPolicies").disabled=true;}
 });
 window.addEventListener("pagehide",()=>{importGeneration++;});
 $("#brake").addEventListener("click",()=>brake());
 road.addEventListener("click",event=>{const p=canvasPointer(road,event),angle=(Math.atan2((p.y-310)/.76,p.x-460)+Math.PI/2+Math.PI*2)%(Math.PI*2),position=angle/(Math.PI*2)*LENGTH;
   let distance=Infinity,index=0;world.cars.forEach((c,i)=>{const d=Math.min(Math.abs(c.x-position),LENGTH-Math.abs(c.x-position));if(d<distance){distance=d;index=i;}});if(run){selected=index;sync();render();}else brake(index);});
-road.addEventListener("keydown",e=>{if(e.key==="Enter"&&!run){e.preventDefault();brake();}else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();selected=(selected+(e.key==="ArrowRight"?1:world.cars.length-1))%world.cars.length;sync();render();}});
+road.addEventListener("keydown",e=>{
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if(e.key==="Enter"&&!run){e.preventDefault();brake();}else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();selected=(selected+(e.key==="ArrowRight"?1:world.cars.length-1))%world.cars.length;sync();render();}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){running=false;accumulator=0;sync();}});
 function frame(now){if(running){accumulator+=Math.min(.1,(now-last)/1000)*pace;let n=0;while(running&&accumulator>=.05&&n++<20){advanceOne();accumulator=Math.max(0,accumulator-.05);}render();}last=now;requestAnimationFrame(frame);}
 sync();refreshPolicies();render();requestAnimationFrame(frame);

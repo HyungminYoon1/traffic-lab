@@ -59,7 +59,7 @@ async function fixtures(browser) {
     const policy={version:1,campaign:"idm-v1",mission:"wave",seed:4,actions:[{tick:0,speed:60,timeGap:2.2,duration:60}]};
     await page.locator("#importPolicy").setInputFiles({name:"fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(policy))});
     await page.waitForFunction(()=>typeof window.qaReadRelease==="function");
-    await page.locator("#clearPolicies").tap();await page.evaluate(()=>window.qaReadRelease());await page.waitForTimeout(150);
+    await page.locator("#clearPolicies").tap(); await page.locator("dialog[open] button").last().click();await page.evaluate(()=>window.qaReadRelease());await page.waitForTimeout(150);
     check((await page.locator("#savedCount").innerText())==="0 / 10개","TEST_DOUBLE clear cancels pending import; deleted policies cannot reappear");
     await page.evaluate(()=>{Storage.prototype.setItem=function(){};});
     await page.locator("#applyPolicy").tap();await page.locator("#saveCurrent").tap();
