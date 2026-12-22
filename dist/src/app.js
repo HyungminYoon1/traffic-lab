@@ -26,7 +26,19 @@ function updatePolicies(action) {
 function saveCurrent(){
   const policy=policyFromRun(run),independent=!!run?.done&&run.result.success&&!replay;
   updatePolicies(()=>{
-    const result=savePolicy(deviceStorage(),policy,independent);
+    let result;
+    try {
+      result=savePolicy(deviceStorage(),policy,independent);
+    } catch(error) {
+      if(error?.name==="QuotaExceededError"){
+        announce("저장 공간이 부족합니다. 현재 개입을 파일로 내보내세요.");
+      } else if(error?.name==="SecurityError"||error?.message==="기기 저장소를 사용할 수 없습니다"){
+        announce("브라우저에서 저장을 차단했습니다. 저장 권한을 확인하거나 현재 개입을 내보내세요.");
+      } else {
+        announce(error instanceof RangeError ? error.message : "정책을 저장하지 못했습니다. 현재 개입을 파일로 내보내세요.");
+      }
+      return;
+    }
     refreshPolicies();announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");
   });
 }
