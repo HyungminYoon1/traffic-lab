@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s),road=$("#road"),ctx=road.getContext("2d"),c
 let run=createChallenge(),world=run.world,selected=0,running=false,pace=4,last=0,accumulator=0;
 let replay=null,saved=[],importGeneration=0;
 
-function confirmRemoval(message, remove) {
+function confirmRemoval(message, remove, label = "전체 삭제") {
   if (!window.HTMLDialogElement?.prototype.showModal) {
     if (window.confirm(message)) remove();
     return;
@@ -24,7 +24,7 @@ function confirmRemoval(message, remove) {
   cancel.onclick = () => dialog.close();
   const accept = document.createElement("button");
   accept.type = "button";
-  accept.textContent = "전체 삭제";
+  accept.textContent = label;
   accept.onclick = () => { dialog.close(); remove(); };
   dialog.append(question, cancel, accept);
   document.body.append(dialog);
@@ -198,13 +198,14 @@ $("#replayPolicy").addEventListener("click",()=>guard(startReplay));
 $("#exportCurrent").addEventListener("click",()=>guard(()=>exportPolicy(policyFromRun(run))));
 $("#exportSaved").addEventListener("click",()=>guard(()=>exportPolicy(selectedPolicy())));
 $("#deletePolicy").addEventListener("click",()=>{
-  const index=$("#savedPolicies").selectedIndex,displayed=saved;
-  updatePolicies(()=>{
+  const list=$("#savedPolicies"),index=list.selectedIndex,displayed=saved;
+  if(!displayed[index])return;
+  confirmRemoval(`${list.options[index].textContent} 정책을 지울까요?`,()=>updatePolicies(()=>{
     let result;
     try{result=deletePolicy(deviceStorage(),index,displayed);}
     finally{refreshPolicies();}
     announce(result.summaryWritten?"정책 삭제됨":"정책 삭제됨 · 완료 요약 갱신 불가");
-  });
+  }),"선택 삭제");
 });
 function refreshOnChange() {
   try {
