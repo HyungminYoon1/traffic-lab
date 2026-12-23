@@ -33,8 +33,8 @@ function confirmRemoval(message, remove) {
 }
 
 function deviceStorage(){try{return window.localStorage;}catch{throw new RangeError("기기 저장소를 사용할 수 없습니다");}}
-function refreshPolicies(){
-  const list=$("#savedPolicies"),previous=saved[list.selectedIndex];list.replaceChildren();saved=[];
+function refreshPolicies(preferred){
+  const list=$("#savedPolicies"),previous=preferred??saved[list.selectedIndex]?.policy;list.replaceChildren();saved=[];
   try{saved=readPolicies(deviceStorage());$("#clearPolicies").disabled=!saved.length;}catch(error){
     const blocked=error?.name==="SecurityError"||error?.message==="기기 저장소를 사용할 수 없습니다";
     $("#clearPolicies").disabled=blocked;
@@ -43,7 +43,7 @@ function refreshPolicies(){
   saved.forEach((e,i)=>{const option=document.createElement("option");option.value=i;option.textContent=`${i+1}. ${e.policy.mission} · 시드 ${e.policy.seed} · 개입 ${e.policy.actions.length}개`;list.append(option);});
   if(!saved.length){const option=document.createElement("option");option.textContent="저장 정책 없음";option.value="";list.append(option);}
   else if(previous){
-    const match=saved.findIndex(e=>JSON.stringify(e.policy)===JSON.stringify(previous.policy));
+    const match=saved.findIndex(e=>JSON.stringify(e.policy)===JSON.stringify(previous));
     if(match>=0)list.selectedIndex=match;
   }
   $("#savedCount").textContent=`${saved.length} / 10개`;
@@ -69,7 +69,7 @@ function saveCurrent(){
       }
       return;
     }
-    refreshPolicies();announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");
+    refreshPolicies(policy);announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");
   });
 }
 function startReplay(){
@@ -240,7 +240,7 @@ $("#importPolicy").addEventListener("change",async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   const generation=importGeneration;
   $("#clearPolicies").disabled=false;
-  try{if(file.size>MAX_POLICY_BYTES)throw new RangeError("정책 파일은 4 KB 이하입니다");const text=await file.text();if(generation!==importGeneration)return;const policy=parsePolicy(text);await withPolicyLock(()=>{if(generation!==importGeneration)return;const result=savePolicy(deviceStorage(),policy);refreshPolicies();$("#savedPolicies").value=saved.findIndex(entry=>JSON.stringify(entry.policy)===JSON.stringify(policy));announce(result.summaryWritten?"정책 가져옴":"정책 가져옴 · 완료 요약 갱신 불가");});}catch{if(generation===importGeneration)announce("가져오기 실패 · 형식·크기·예산·저장 공간을 확인하세요");}
+  try{if(file.size>MAX_POLICY_BYTES)throw new RangeError("정책 파일은 4 KB 이하입니다");const text=await file.text();if(generation!==importGeneration)return;const policy=parsePolicy(text);await withPolicyLock(()=>{if(generation!==importGeneration)return;const result=savePolicy(deviceStorage(),policy);refreshPolicies(policy);announce(result.summaryWritten?"정책 가져옴":"정책 가져옴 · 완료 요약 갱신 불가");});}catch{if(generation===importGeneration)announce("가져오기 실패 · 형식·크기·예산·저장 공간을 확인하세요");}
   finally{if(!saved.length&&generation===importGeneration)$("#clearPolicies").disabled=true;}
 });
 window.addEventListener("pagehide",()=>{importGeneration++;});
