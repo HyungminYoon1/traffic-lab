@@ -68,7 +68,8 @@
         <button id="advance" class="advance">10초 진행</button>
         <section class="policy-store" aria-labelledby="storeTitle"><h2 id="storeTitle">정책 저장 <small id="savedCount"></small></h2>
           <div class="actions"><button id="saveCurrent">현재 개입 저장</button><button id="exportCurrent">현재 개입 내보내기</button></div>
-          <label for="savedPolicies">저장 정책</label><select id="savedPolicies"></select>
+          <label for="savedPolicies">저장 정책</label><select id="savedPolicies" aria-describedby="savedDetails"></select>
+          <p class="hint" id="savedDetails"></p>
           <button id="replayPolicy" class="advance">선택 정책 재생</button>
           <div class="actions"><button id="exportSaved">선택 내보내기</button><button id="deletePolicy">선택 삭제</button></div>
           <label for="importPolicy">정책 가져오기 · JSON, 최대 4 KB</label><input id="importPolicy" type="file" accept=".json,application/json">

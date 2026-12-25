@@ -1,4 +1,4 @@
-import {createWorld,parameters,step,metrics,brakeCar,LENGTH} from "./model.js";
+import {createWorld,parameters,step,metrics,brakeCar,LENGTH,DT} from "./model.js";
 import {MISSIONS,createChallenge,intervene,advanceChallenge,windowMetrics,evaluateTargets} from "./challenge.js";
 import {expose,tool,number,canvasPointer,clamp} from "./ui.js";
 import {policyFromRun,parsePolicy,createReplay,advanceReplay,MAX_POLICY_BYTES} from "./policy.js";
@@ -33,6 +33,14 @@ function confirmRemoval(message, remove, label = "전체 삭제") {
 }
 
 function deviceStorage(){try{return window.localStorage;}catch{throw new RangeError("기기 저장소를 사용할 수 없습니다");}}
+function describeAction(a){
+  return `${Math.round(a.tick*DT*10)/10}초에 ${a.speed} km/h · 차간 ${a.timeGap}초 · ${a.duration}초간`;
+}
+function showPolicyDetails(){
+  const entry=saved[$("#savedPolicies").selectedIndex];
+  $("#savedDetails").textContent=entry ? entry.policy.actions.map(describeAction).join(" → ")||"개입 없음" : "";
+}
+$("#savedPolicies").addEventListener("change",showPolicyDetails);
 function refreshPolicies(preferred){
   const list=$("#savedPolicies"),previous=preferred??saved[list.selectedIndex]?.policy;list.replaceChildren();saved=[];
   try{saved=readPolicies(deviceStorage());$("#clearPolicies").disabled=!saved.length;}catch(error){
@@ -40,12 +48,19 @@ function refreshPolicies(preferred){
     $("#clearPolicies").disabled=blocked;
     announce(blocked?"기기 저장이 차단됐습니다. 권한을 확인하거나 현재 개입을 내보내세요.":"저장 데이터를 읽을 수 없습니다. 저장 형식을 확인하세요.");
   }
-  saved.forEach((e,i)=>{const option=document.createElement("option");option.value=i;option.textContent=`${i+1}. ${e.policy.mission} · 시드 ${e.policy.seed} · 개입 ${e.policy.actions.length}개`;list.append(option);});
+  saved.forEach(({policy},i)=>{
+    const option=document.createElement("option"),first=policy.actions[0];
+    const mission=MISSIONS.find(m=>m.id===policy.mission);
+    option.value=i;
+    option.textContent=`${i+1}. ${mission?.name??policy.mission} · ${first?describeAction(first):"개입 없음"} · 시드 ${policy.seed} · 개입 ${policy.actions.length}개`;
+    list.append(option);
+  });
   if(!saved.length){const option=document.createElement("option");option.textContent="저장 정책 없음";option.value="";list.append(option);}
   else if(previous){
     const match=saved.findIndex(e=>JSON.stringify(e.policy)===JSON.stringify(previous));
     if(match>=0)list.selectedIndex=match;
   }
+  showPolicyDetails();
   $("#savedCount").textContent=`${saved.length} / 10개`;
   for(const id of ["replayPolicy","exportSaved","deletePolicy"])$("#"+id).disabled=!saved.length;
 }
