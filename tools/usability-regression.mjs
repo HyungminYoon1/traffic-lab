@@ -2,6 +2,27 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async J09(page) {
+    const prompts = [];
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return d.dismiss(); });
+    await page.fill("#seed", "4");
+    await page.locator("#seed").press("Enter");
+    await page.selectOption("#policySpeed","60");
+    await page.selectOption("#policyGap","2.2");
+    await page.click("#applyPolicy");
+    await page.click("#advance");
+    await page.click("#freeMode");
+    assert.equal(prompts.length, 1);
+    assert.equal(await page.innerText("#time"), "10.0");
+    assert.ok(await page.isEnabled("#saveCurrent"));
+    assert.ok(await page.isEnabled("#exportCurrent"));
+    await page.click("#saveCurrent");
+    await page.waitForFunction(() => document.querySelector("#savedPolicies").value !== "");
+    await page.click("#freeMode");
+    assert.equal(prompts.length, 1);
+    assert.equal(await page.getAttribute("#freeMode","aria-pressed"),"true");
+  },
   async H15(page) {
     await page.fill("#seed","4");
     await page.press("#seed", "Enter");

@@ -202,7 +202,15 @@ $("#mission-setup").addEventListener("submit",event=>{
   guard(()=>prepare());
 });
 $("#challengeMode").addEventListener("click",()=>{if(!run)guard(()=>prepare());});
-$("#freeMode").addEventListener("click",()=>{if(run)enterFree();});
+$("#freeMode").addEventListener("click",()=>guard(()=>{
+  if(!run)return;
+  if(run.log.length && !replay){
+    const current=JSON.stringify(policyFromRun(run));
+    if(!saved.some(entry=>JSON.stringify(entry.policy)===current) &&
+       !confirm("자유 실험으로 이동하면 저장하지 않은 개입 기록이 사라집니다. 이동할까요?"))return;
+  }
+  enterFree();
+}));
 $("#applyPolicy").addEventListener("click",()=>guard(()=>applyPolicy()));$("#duration").addEventListener("change",()=>renderChallenge());
 $("#advance").addEventListener("click",()=>{running=false;accumulator=0;for(let i=0;i<200;i++)advanceOne();sync();render();});
 $("#pace").addEventListener("change",e=>pace=Number(e.target.value));
