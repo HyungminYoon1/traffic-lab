@@ -103,7 +103,14 @@ function exportPolicy(policy){
 }
 function announce(message){$("#status").textContent=message;}
 function prepare(id=$("#mission").value,seed=Number($("#seed").value)) {
-  const next=createChallenge(id,seed);replay=null;run=next;world=run.world;selected=0;running=false;accumulator=0;
+  const next=createChallenge(id,seed);
+  if(!mayLeaveRun("새 도전을 시작하면 저장하지 않은 개입 기록이 사라집니다. 시작할까요?")){
+    $("#mission").value=run.mission.id;
+    $("#seed").value=run.seed;
+    announce("기존 도전과 개입 기록을 유지했습니다.");
+    return summary();
+  }
+  replay=null;run=next;world=run.world;selected=0;running=false;accumulator=0;
   $("#mission").value=id;$("#seed").value=seed;sync();render();
   announce("도전 준비됨");
   return summary();
@@ -222,7 +229,8 @@ $("#saveCurrent").addEventListener("click",()=>guard(saveCurrent));
 $("#replayPolicy").addEventListener("click",()=>guard(startReplay));
 $("#exportCurrent").addEventListener("click",()=>guard(()=>exportPolicy(policyFromRun(run))));
 $("#exportSaved").addEventListener("click",()=>guard(()=>exportPolicy(selectedPolicy())));
-$("#deletePolicy").addEventListener("click",()=>{
+$("#deletePolicy").addEventListener("click", event =>{
+  event.currentTarget.focus({preventScroll:true});
   const list=$("#savedPolicies"),index=list.selectedIndex,displayed=saved;
   if(!displayed[index])return;
   confirmRemoval(`${list.options[index].textContent} 정책을 지울까요?`,()=>updatePolicies(()=>{
@@ -240,7 +248,8 @@ function refreshOnChange() {
 window.addEventListener("storage", e => { if (e.key === STORE_KEY || e.key === null) refreshOnChange(); });
 window.addEventListener("focus", refreshOnChange);
 window.addEventListener("pageshow", refreshOnChange);
-$("#clearPolicies").addEventListener("click", () => guard(() => {
+$("#clearPolicies").addEventListener("click", event => guard(() => {
+  event.currentTarget.focus({preventScroll:true});
   const storage = deviceStorage();
   const snapshot = storage.getItem(STORE_KEY);
   const changed = () => {

@@ -2,6 +2,50 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async R09(page) {
+    await page.selectOption("#policySpeed","120");
+    await page.click("#applyPolicy");
+    await page.click("#saveCurrent");
+    const trigger = page.locator("#deletePolicy");
+    await page.waitForFunction(() => !document.querySelector("#deletePolicy").disabled);
+    for (const escape of [true,false]) {
+      // Touch activation on WebKit can leave focus on the previous control.
+      await trigger.evaluate(el => { document.activeElement.blur(); el.click(); });
+      const dialog = page.locator("dialog[open]");
+      await dialog.waitFor();
+      if (escape) await page.keyboard.press("Escape");
+      else await dialog.getByRole("button",{name:"취소",exact:true}).click();
+      await dialog.waitFor({state:"detached"});
+      assert.equal(await trigger.evaluate(el => document.activeElement === el), true);
+      assert.equal(await page.locator("#savedPolicies option").count(),1);
+    }
+  },
+  async R05(page) {
+    const prompts = [];
+    let accept = false;
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return accept ? d.accept() : d.dismiss(); });
+    await page.fill("#seed","4");
+    await page.press("#seed","Enter");
+    await page.selectOption("#policySpeed","120");
+    await page.click("#applyPolicy");
+    await page.click("#advance");
+    const log = await page.innerText("#policyLog");
+    await page.fill("#seed","43");
+    await page.press("#seed","Enter");
+    assert.equal(await page.innerText("#time"), "10.0");
+    assert.equal(await page.innerText("#policyLog"), log);
+    assert.equal(await page.inputValue("#seed"), "4");
+    await page.click("#reset");
+    assert.equal(await page.innerText("#policyLog"), log);
+    accept = true;
+    await page.fill("#seed","43");
+    await page.click("#prepare");
+    assert.equal(prompts.length,3);
+    assert.equal(await page.innerText("#time"),"0.0");
+    assert.equal(await page.inputValue("#seed"),"43");
+    assert.equal(await page.isEnabled("#saveCurrent"),false);
+  },
   async K07(page) {
     await page.fill("#seed","4");
     await page.press("#seed","Enter");
