@@ -87,7 +87,13 @@ function saveCurrent(){
     refreshPolicies(policy);announce(result.summaryWritten?"정책 저장됨":"정책 저장됨 · 완료 요약 갱신 불가");
   });
 }
+function mayLeaveRun(message){
+  if(!run?.log.length || replay)return true;
+  const current=JSON.stringify(policyFromRun(run));
+  return saved.some(entry=>JSON.stringify(entry.policy)===current) || confirm(message);
+}
 function startReplay(){
+  if(!mayLeaveRun("정책을 재생하면 저장하지 않은 개입 기록이 사라집니다. 재생할까요?"))return;
   const next=createReplay(selectedPolicy());replay=next;run=next.run;world=run.world;selected=0;running=false;accumulator=0;
   $("#mission").value=run.mission.id;$("#seed").value=run.seed;sync();render();announce("정책 재생 준비 · 재생 또는 10초 진행");
 }
@@ -204,11 +210,7 @@ $("#mission-setup").addEventListener("submit",event=>{
 $("#challengeMode").addEventListener("click",()=>{if(!run)guard(()=>prepare());});
 $("#freeMode").addEventListener("click",()=>guard(()=>{
   if(!run)return;
-  if(run.log.length && !replay){
-    const current=JSON.stringify(policyFromRun(run));
-    if(!saved.some(entry=>JSON.stringify(entry.policy)===current) &&
-       !confirm("자유 실험으로 이동하면 저장하지 않은 개입 기록이 사라집니다. 이동할까요?"))return;
-  }
+  if(!mayLeaveRun("자유 실험으로 이동하면 저장하지 않은 개입 기록이 사라집니다. 이동할까요?"))return;
   enterFree();
 }));
 $("#applyPolicy").addEventListener("click",()=>guard(()=>applyPolicy()));$("#duration").addEventListener("change",()=>renderChallenge());

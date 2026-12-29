@@ -2,6 +2,30 @@
 import assert from "node:assert/strict";
 
 export const checks = {
+  async K07(page) {
+    await page.fill("#seed","4");
+    await page.press("#seed","Enter");
+    await page.selectOption("#policySpeed","60");
+    await page.click("#applyPolicy");
+    await page.click("#saveCurrent");
+    await page.waitForFunction(() => document.querySelector("#savedPolicies").value !== "");
+    await page.click("#reset");
+    await page.selectOption("#policySpeed","120");
+    await page.click("#applyPolicy");
+    await page.click("#advance");
+    const prompts = [];
+    page.removeAllListeners("dialog");
+    page.on("dialog", d => { prompts.push(d.message()); return d.dismiss(); });
+    await page.click("#replayPolicy");
+    assert.equal(prompts.length,1);
+    assert.equal(await page.innerText("#time"),"10.0");
+    assert.match(await page.innerText("#activePolicy"),/120 km/);
+    await page.click("#saveCurrent");
+    await page.waitForFunction(() => document.querySelectorAll("#savedPolicies option").length === 2);
+    await page.click("#replayPolicy");
+    assert.equal(prompts.length,1);
+    assert.equal(await page.innerText("#time"),"0.0");
+  },
   async J09(page) {
     const prompts = [];
     page.removeAllListeners("dialog");
