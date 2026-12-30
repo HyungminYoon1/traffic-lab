@@ -1,5 +1,5 @@
 import {validatePolicy,replayPolicy,exactObject} from "./policy.js";
-import {reportProgress,clearProgress} from "./progress.js";
+import {withProgressLock,reportProgress,clearProgress} from "./progress.js";
 export const STORE_KEY="traffic-lab-policies-v1",MAX_SAVED=10,MAX_STORE_BYTES=49152;
 export function readPolicies(storage) {
   const text=storage.getItem(STORE_KEY);
@@ -39,7 +39,7 @@ export function savePolicy(storage,value,independent=false) {
 }
 export function withPolicyLock(action) {
   const locks=globalThis.navigator?.locks;
-  return locks ? locks.request(STORE_KEY,action) : action();
+  return locks ? locks.request(STORE_KEY,()=>withProgressLock(action)) : action();
 }
 export function deletePolicy(storage,index,displayed) {
   const entries=readPolicies(storage);
